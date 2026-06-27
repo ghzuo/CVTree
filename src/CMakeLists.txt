@@ -16,7 +16,7 @@ if(WIN32)
   set(VCPKG_TARGET_TRIPLET "x64-windows-static" CACHE STRING "")
 endif()
 
-project (CVTreePlus)
+project (CVTree)
 enable_language(CXX)
 
 ## For Compile
