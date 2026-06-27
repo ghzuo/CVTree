@@ -7,7 +7,7 @@
  * @Author: Dr. Guanghong Zuo
  * @Date: 2022-03-16 12:10:27
  * @Last Modified By: Dr. Guanghong Zuo
- * @Last Modified Time: 2025-12-14 Sunday 10:15:16
+ * @Last Modified Time: 2026-06-19 Friday 19:16:17
  */
 
 #ifndef TREEMETH_H
@@ -18,10 +18,10 @@
 #include <iostream>
 #include <limits>
 #include <list>
-#include <string>
-#include <vector>
-#include <tuple>
 #include <queue>
+#include <string>
+#include <tuple>
+#include <vector>
 
 #include "distmatrix.h"
 #include "tree.h"
@@ -39,31 +39,27 @@ struct Neighbor {
 };
 
 struct TreeMeth {
+  string name;
   string scale;
 
   // the create function
-  static TreeMeth *create(const string &, const string & scl="");
-
+  static TreeMeth *create(const string &, const string &scl = "");
   // the creat star tree
-  void startree(const Mdist&, Node*, StarTree&);
-
+  void startree(const Mdist &, Node *, StarTree &);
   // run the tree method
-  void execute(Node*&, Mdist&);
-
+  void execute(Node *&, Mdist &);
   // virtual function for different methods
-  virtual void tree(Node*&, Mdist &) = 0;
+  virtual void tree(Node *&, Mdist &) = 0;
 };
 
 // The neighbor Joint Method
 struct NeighborJoint : TreeMeth {
-  void tree(Node*&, Mdist &) override;
-
+  NeighborJoint() { name = "NJ"; };
+  void tree(Node *&, Mdist &) override;
   // the distance from the star point
   void lenStar(const StarTree &, const Mdist &);
-
   // reset the distance of the nearest neighbor
   void njnearest(const Mdist &, StarTree &, Neighbor &);
-
   // joint the two neighbors
   // reset the distance of the nearest neighbor
   void joint(Mdist &, StarTree &, Neighbor &);
@@ -71,41 +67,41 @@ struct NeighborJoint : TreeMeth {
 
 // unweighted pair-group method with arithmetic means
 struct UPGMA : TreeMeth {
-  void tree(Node*&, Mdist &) override;
-
+  // initialize the name
+  UPGMA() { name = "UPGMA"; };
+  void tree(Node *&, Mdist &) override;
   // get the the nearest neighbor nodes
   void closest(const Mdist &, StarTree &, Neighbor &);
-
   // combine the two neighbors into a nodes
   // reset the distance of the nearest neighbor
   void combine(Mdist &, StarTree &, Neighbor &);
-
   // reset the length of tree
-  void resetLength(Node*);
+  void resetLength(Node *);
 };
 
 // optimized UPGMA implementation with priority queue
 struct UPGMAopt : TreeMeth {
-  void tree(Node*&, Mdist &) override;
-  
+  // initialize the name
+  UPGMAopt() { name = "UPGMAopt"; };
+  void tree(Node *&, Mdist &) override;
+
 private:
   // custom comparator for priority queue
   struct ComparePair {
-    bool operator()(const tuple<double, size_t, size_t>& a, 
-                    const tuple<double, size_t, size_t>& b) const {
+    bool operator()(const tuple<double, size_t, size_t> &a,
+                    const tuple<double, size_t, size_t> &b) const {
       return get<0>(a) > get<0>(b); // min-heap based on distance
     }
   };
-  
+
   // update distances in priority queue after merging
-  void updatePriorityQueue(const Mdist&, vector<bool>&, 
-                          priority_queue<tuple<double, size_t, size_t>, 
-                                         vector<tuple<double, size_t, size_t>>, 
-                                         ComparePair>&,
-                          size_t, size_t, size_t);
-  
+  void updatePriorityQueue(
+      const Mdist &, vector<bool> &,
+      priority_queue<tuple<double, size_t, size_t>,
+                     vector<tuple<double, size_t, size_t>>, ComparePair> &,
+      size_t, size_t, size_t);
   // reset the length of tree
-  void resetLength(Node*);
+  void resetLength(Node *);
 };
 
 #endif

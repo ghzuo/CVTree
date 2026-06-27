@@ -7,7 +7,7 @@
  * @Author: Dr. Guanghong Zuo
  * @Date: 2022-03-16 12:10:27
  * @Last Modified By: Dr. Guanghong Zuo
- * @Last Modified Time: 2022-11-23 23:41:15
+ * @Last Modified Time: 2026-06-24 Wednesday 17:43:13
  */
 
 #ifndef TREE_H
@@ -70,6 +70,8 @@ struct Node {
 
   void renewId(const unordered_map<string, size_t> &);
   void replaceLeafName(const map<string, string> &);
+
+  virtual ~Node() = default;
 
 protected:
   Node();

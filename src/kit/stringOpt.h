@@ -7,7 +7,7 @@
  * @Author: Dr. Guanghong Zuo
  * @Date: 2022-03-16 12:10:28
  * @Last Modified By: Dr. Guanghong Zuo
- * @Last Modified Time: 2025-11-26 Wednesday 17:58:40
+ * @Last Modified Time: 2026-06-15 Monday 21:57:23
  */
 
 #ifndef STRINGOPT_H
@@ -32,7 +32,6 @@
 #define STDOUT_FILENO 1
 #define STDERR_FILENO 2
 #else
-#include <unistd.h>
 #include <sys/stat.h>
 #include <sys/types.h>
 #endif
@@ -89,6 +88,7 @@ string addsuffix(const string&, const string&);
 string chgsuffix(const string &, const string &);
 string getsuffix(const string &);
 string delsuffix(const string &);
+string delsuffix(const string&, const string&);
 string addnamelabel(const string&, const string&, char sep = '-');
 bool hasSuffix(const string&, const string&);
 string getFileName(const string&);

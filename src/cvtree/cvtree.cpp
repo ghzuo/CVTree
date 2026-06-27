@@ -7,7 +7,7 @@
  * @Author: Dr. Guanghong Zuo
  * @Date: 2022-03-16 12:10:27
  * @Last Modified By: Dr. Guanghong Zuo
- * @Last Modified Time: 2025-12-14 Sunday 14:39:54
+ * @Last Modified Time: 2026-06-19 Friday 19:31:10
  */
 
 #include "cvtree.h"
@@ -28,7 +28,7 @@ int main(int argc, char *argv[]) {
 /******************** End of Main programin **************************/
 /*********************************************************************/
 
-Args::Args(int argc, char **argv) : treeName(""), dmName(""), smeth(NULL) {
+Args::Args(int argc, char **argv) : dmName(""), treeName(""), smeth(NULL) {
 
   memorySize = getMemorySize() * 0.8;
 
@@ -171,33 +171,33 @@ Args::Args(int argc, char **argv) : treeName(""), dmName(""), smeth(NULL) {
   if (!cvdir.empty())
     cvdir = pdir + cvdir;
   if (methStr == "Hao" || methStr == "CVTree") {
-    cmeth = CVmeth::create("Hao", cvdir, gtype, cgstr);
-    dmeth = DistMeth::create("Cosine");
+    cvopt.cvmStr = "Hao";
+    cvopt.dsmStr = "Cosine";
     tmeth = TreeMeth::create("NJ", sclStr);
   } else if (methStr == "InterSet") {
-    cmeth = CVmeth::create("Count", cvdir, gtype, cgstr);
-    dmeth = DistMeth::create("InterSet");
+    cvopt.cvmStr = "Count";
+    cvopt.dsmStr = "InterSet";
     tmeth = TreeMeth::create("NJ", sclStr);
   } else if (methStr == "InterList") {
-    cmeth = CVmeth::create("Count", cvdir, gtype, cgstr);
-    dmeth = DistMeth::create("InterList");
+    cvopt.cvmStr = "Count";
+    cvopt.dsmStr = "InterList";
     tmeth = TreeMeth::create("NJ", sclStr); 
   } else {
     vector<string> mlist;
     separateWord(mlist, methStr, ":");
     if (mlist.size() > 1) {
-      cmeth = CVmeth::create(mlist[0], cvdir, gtype, cgstr);
-      dmeth = DistMeth::create(mlist[1]);
+      cvopt.cvmStr = mlist[0];
+      cvopt.dsmStr = mlist[1];
       if (mlist.size() > 2) {
         tmeth = TreeMeth::create(mlist[2], sclStr);
       } else {
         tmeth = TreeMeth::create("NJ", sclStr);
       }
     } else {
-      cerr << "Unknow Method: " << methStr << endl;
-      exit(3);
+      throw "Unknow Method: " + methStr;
     }
   }
+  cvopt.init(RealType::DOUBLE);
 
   // get the kvalue and check
   vector<string> wd;
@@ -207,7 +207,7 @@ Args::Args(int argc, char **argv) : treeName(""), dmName(""), smeth(NULL) {
 
   sort(klist.begin(), klist.end());
   uniqueWithOrder(klist);
-  cmeth->checkK(klist);
+  cvopt.checkK(klist);
 
   // get the input file name and genome name
   map<string, string> nameMap;
@@ -246,15 +246,15 @@ Args::Args(int argc, char **argv) : treeName(""), dmName(""), smeth(NULL) {
 
   // set the output tree name format
   if (treeName.empty()) {
-    treeName = pdir + "tree/" + methStr + cmeth->cvsuff + "$.nwk";
+    treeName = pdir + "tree/" + gtype + cvopt.cvsuf() + "$.nwk";
   }
 
   // set the output dm name format
   if (dmName.empty()) {
 #ifdef _HDF5
-    dmName = pdir + "dm/" + methStr + cmeth->cvsuff + "$.h5";
+    dmName = pdir + "dm/" + methStr + cvopt.cvsuf() + "$.h5";
 #else
-    dmName = pdir + "dm/" + methStr + cmeth->cvsuff + "$.gz";
+    dmName = pdir + "dm/" + methStr + cvopt.cvsuf() + "$.gz";
 #endif
   }
 
@@ -268,7 +268,7 @@ Args::Args(int argc, char **argv) : treeName(""), dmName(""), smeth(NULL) {
   }
 
   //... Get The limit of memory size
-  dmeth->setMaxMem(memorySize, flist.size(), klist.size());
+  stephandle.setMaxMem(memorySize, flist.size(), klist.size());
 
   //... for resampling
   if (smeth != NULL) {
@@ -291,17 +291,17 @@ Args::Args(int argc, char **argv) : treeName(""), dmName(""), smeth(NULL) {
  * @param myargs
  ********************************************************************************/
 
-void maintree(const Args &myargs) {
+void maintree(Args &myargs) {
   // init distance matrixes
   vector<pair<size_t, Mdist>> dms(myargs.klist.size());
   initDMs(myargs.klist, myargs.glist, myargs.refdm, dms);
 
   // get the cvs for the NAN distances
-  getCVs(myargs.cmeth, myargs.flist, dms);
+  getCVs(myargs.cvopt, myargs.flist, dms);
 
   for (auto &kdm : dms) {
     // do the dm and tree
-    getDM(myargs.dmeth, myargs.cmeth, myargs.flist, myargs.dmName, kdm);
+    getDM(myargs.stephandle, myargs.cvopt, myargs.flist, myargs.dmName, kdm);
     getTree(myargs.tmeth, myargs.treeName, kdm);
   }
 }
@@ -312,7 +312,7 @@ void maintree(const Args &myargs) {
  * @param myargs
  ********************************************************************************/
 
-void doSampleTest(const Args &myargs) {
+void doSampleTest(Args &myargs) {
   theInfo("\n============ Start " + myargs.smeth->name + " Section ==========");
   // get all resample fasta files
   for (auto &gfile : myargs.flist) {
@@ -327,7 +327,7 @@ void doSampleTest(const Args &myargs) {
     vector<string> flist;
     for (auto nm : myargs.flist)
       flist.emplace_back(sdir + "fasta/" + getFileName(nm));
-    myargs.cmeth->setCVdir(sdir + "cv/");
+    myargs.cvopt.setCVdir(sdir + "cv/");
     string sdmName = sdir + "dm/" + getFileName(myargs.dmName);
     string streeName = sdir + "tree/" + getFileName(myargs.treeName);
     theInfo("Prepare all paremeters", 1);
@@ -337,11 +337,11 @@ void doSampleTest(const Args &myargs) {
     initDMs(myargs.klist, myargs.glist, sdmName, dms);
 
     // get the cvs for the NAN distances
-    getCVs(myargs.cmeth, flist, dms);
+    getCVs(myargs.cvopt, flist, dms);
 
     for (auto &kdm : dms) {
       // do the dm and tree
-      getDM(myargs.dmeth, myargs.cmeth, flist, sdmName, kdm);
+      getDM(myargs.stephandle, myargs.cvopt, flist, sdmName, kdm);
       getTree(myargs.tmeth, streeName, kdm);
     }
     theInfo("***", -1);
@@ -377,7 +377,7 @@ void initDMs(const vector<size_t> &klist, const vector<string> &glist,
   }
 }
 
-void getCVs(CVmeth *cmeth, const vector<string> &flist,
+void getCVs(const CVOpts &cvopt, const vector<string> &flist,
             const vector<pair<size_t, Mdist>> &dms) {
   theInfo("Start check and calculate CVs for " + to_string(flist.size()) +
           " Genomes");
@@ -391,24 +391,24 @@ void getCVs(CVmeth *cmeth, const vector<string> &flist,
     }
 
     // get the CVs
-    cmeth->execute(flist[i], klist);
+    cvopt.calcCV(flist[i], klist);
   }
   theInfo("CV Section: All CVs are obtained");
 }
 
-void getDM(DistMeth *dmeth, CVmeth *cmeth, const vector<string> &flist,
+void getDM(StepHandle &stephandle, const CVOpts &cvopt, const vector<string> &flist,
            const string &dnameTemple, pair<size_t, Mdist> &kdm) {
   // Calculate the NAN distance
   if (kdm.second.hasNAN()) {
     theInfo("Start calculate distance for K=" + to_string(kdm.first));
     // set the cvfile name
-    vector<string> cvfile(flist);
-    for (auto &str : cvfile) {
-      str = cmeth->getCVname(str, kdm.first);
+    vector<string> cvlist(flist);
+    for (auto &str : cvlist) {
+      str = cvopt.getCVname(str, kdm.first);
     }
 
     // do the calculation of distance
-    dmeth->execute(cvfile, kdm.second);
+    stephandle.execute(cvlist, kdm.second);
     theInfo("End the calculate distance for K=" + to_string(kdm.first));
   }
 

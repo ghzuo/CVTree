@@ -8,7 +8,7 @@
  * @Author: Dr. Guanghong Zuo
  * @Date: 2022-11-25 11:34:53
  * @Last Modified By: Dr. Guanghong Zuo
- * @Last Modified Time: 2026-05-21 Thursday 16:38:37
+ * @Last Modified Time: 2026-06-03 Wednesday 14:10:44
  */
 
 #ifndef CVARRAY_H
@@ -21,6 +21,9 @@
 #include "cvbundle.h"
 #include "karray.h"
 #include "kit.h"
+#include "rectangleMatrix.h"
+#include "similarity.h"
+#include "triangleMatrix.h"
 
 using namespace std;
 
@@ -52,32 +55,22 @@ struct CVAinfo {
 };
 
 struct CVArray {
+  static Similarity<float> *dsm;
   vector<KdimInfo> kdi;
-  vector<CVdimInfo> cvdi;
   vector<Kitem> data;
   vector<float> norm;
 
   CVArray() = default;
-  CVArray(const CVArray &rhs)
-      : kdi(rhs.kdi), cvdi(rhs.cvdi), data(rhs.data), norm(rhs.norm){};
+  CVArray(const CVArray &rhs) : kdi(rhs.kdi), data(rhs.data), norm(rhs.norm){};
   CVArray(const vector<CVmap> &cvs) { set(cvs); };
   CVArray(const CVBundle &cvs) { set(cvs); };
-  CVArray(const string &fname) : CVArray(fname, CVvec::lp){};
-  CVArray(const string &fname, enum LPnorm normType) {
-    read(fname);
-    setNorm(normType);
-  }
+  CVArray(const string &fname){read(fname);}
+  CVArray(const string &fname, enum LPnorm normType) { read(fname, normType); }
 
+  void calc(const string &, int kval);
   // void set(const CVBundle &);
   // void set(const vector<CVmap> &);
-
   template <typename T> void set(const T &cvs) {
-    // get the cvdiminfo
-    cvdi.reserve(cvs.size());
-    for (const auto &cv : cvs) {
-      cvdi.emplace_back(CVdimInfo(cv));
-    }
-
     // align kstr into map
     size_t nItem = 0;
     unordered_map<Kstr, vector<Kitem>, Kstr_Hash> khash;
@@ -98,36 +91,40 @@ struct CVArray {
       kdi.emplace_back(KdimInfo(kar.first, ibeg, iend));
       data.insert(data.end(), kar.second.begin(), kar.second.end());
     }
+
+    // setup norm vector
+    norm.resize(cvs.size());
+    calcNorm();
   }
 
-  void setNorm();
-  void setNorm(enum LPnorm);
+  // setup norm vector by CVdimInfo
+  void setNorm(const vector<CVdimInfo> &);
+  void setNorm(const vector<CVdimInfo> &, enum LPnorm);
+
+  // calculate norm vector
   void calcNorm();
   void calcNorm(enum LPnorm);
   Kblock getKblock(size_t) const;
 
-  void read(const string &);
+  void read(const string & fname) {read(fname, CVModel::lp);}
+  void read(const string &, enum LPnorm);
   void write(const string &) const;
-  void calcCVdimInfo();
+  vector<CVdimInfo> calcCVdimInfo() const;
 
-  size_t cvSize() const { return norm.size() == 0 ? cvdi.size() : norm.size(); }
+  size_t cvSize() const { return norm.size(); }
   size_t kstrSize() const { return kdi.size(); }
   size_t itemSize() const { return data.size(); }
   string info() const;
 
+  // get similarity
+  // get the similarity matrix without give alignment
+  void calcSim(const CVArray &, Mrectangle &) const;
+  // get the similarity matrix with give alignment
+  void calcSim(const CVArray &, const vector<pair<size_t, size_t>> &,
+               Mrectangle &) const;
+  // get the similarity matrix within a single CVArray
+  void calcSim(Mtriangle &) const;
+
   friend ostream &operator<<(ostream &, const CVArray &);
 };
-
-template <typename T>
-void alignSortVector(const vector<T> &va, const vector<T> &vb,
-                     vector<pair<size_t, size_t>> &aln) {
-  auto itb = vb.begin();
-  for (auto ita = va.begin(); ita != va.end(); ++ita) {
-    itb = lower_bound(itb, vb.end(), *ita);
-    if (*ita == *itb) {
-      aln.emplace_back(ita - va.begin(), itb - vb.begin());
-      ++itb;
-    }
-  }
-}
 #endif // !CVARRAY_H

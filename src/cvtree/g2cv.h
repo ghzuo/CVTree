@@ -7,20 +7,20 @@
  * @Author: Dr. Guanghong Zuo
  * @Date: 2022-03-16 12:10:27
  * @Last Modified By: Dr. Guanghong Zuo
- * @Last Modified Time: 2025-12-13 Saturday 20:14:53
+ * @Last Modified Time: 2026-06-02 Tuesday 20:42:55
  */
 
 #ifndef G2CV_H
 #define G2CV_H
 
-#include "cvmeth.h"
+#include "cvopts.h"
 #include "info.h"
 #include <argparse/argparse.hpp>
 
 struct Args {
+  CVOpts cvopt = {"faa", "", "Hao", 5, "", "Cosine"};
   vector<string> flist;
   vector<size_t> klist;
-  CVmeth* meth;
 
   Args(int, char **);
 };

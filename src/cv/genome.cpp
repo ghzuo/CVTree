@@ -7,7 +7,7 @@
  * @Author: Dr. Guanghong Zuo
  * @Date: 2022-03-16 12:10:27
  * @Last Modified By: Dr. Guanghong Zuo
- * @Last Modified Time: 2025-12-09 Tuesday 08:36:16
+ * @Last Modified Time: 2026-06-24 Wednesday 15:34:16
  */
 
 #include "genome.h"
@@ -84,7 +84,8 @@ void Letter::decMap4encMap() {
   // get the code of letter in decMap
   char ndx = 0;
   for (auto &c : decMap) {
-    encMap[c] = ndx++;
+    size_t i = static_cast<size_t>(c);
+    encMap[i] = ndx++;
   }
 }
 
@@ -101,15 +102,15 @@ void Letter::simplify(const string &str) {
   for (auto &cg : cglist) {
     newcmap += cg.front();
     for (auto c : cg) {
-      cgmap[encMap[c]] = ndx;
+      cgmap[encMap[static_cast<size_t>(c)]] = ndx;
     }
     ndx++;
   }
   // add the lost letters in the old cmap
   for (auto c : decMap) {
-    if (cgmap.find(encMap[c]) == cgmap.end()) {
+    if (cgmap.find(encMap[static_cast<size_t>(c)]) == cgmap.end()) {
       newcmap += c;
-      cgmap[encMap[c]] = ndx++;
+      cgmap[encMap[static_cast<size_t>(c)]] = ndx++;
     }
   }
 
@@ -149,7 +150,7 @@ void Letter::initByStr(const string &str) {
 char Letter::decode(size_t n) { return decMap.at(n); };
 
 //.. the non-static member method
-Letter::Letter(char c) : e(encMap[c]){};
+Letter::Letter(char c) : e(encMap[static_cast<size_t>(c)]){};
 
 ostream &operator<<(ostream &os, const Letter c) {
   os << Letter::decMap[c.e];
@@ -171,7 +172,7 @@ vector<Letter> Gene::substr(size_t pos, size_t length) const {
   seg.reserve(length);
   for (auto i = 0; i < length; ++i)
     seg.emplace_back(code[i]);
-  return std::move(seg);
+  return seg;
 };
 
 void Gene::encode() {

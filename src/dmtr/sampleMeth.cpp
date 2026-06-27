@@ -8,7 +8,7 @@
  * @Author: Dr. Guanghong Zuo
  * @Date: 2024-05-06 13:21:46
  * @Last Modified By: Dr. Guanghong Zuo
- * @Last Modified Time: Fri May 24 2024
+ * @Last Modified Time: 2026-06-24 Wednesday 13:42:57
  */
 
 #include "sampleMeth.h"
@@ -50,7 +50,7 @@ vector<long> Bootstrap::operator()(long size) {
     ndx = distrib(gen);
   }
 
-  return std::move(ndxlist);
+  return ndxlist;
 }
 
 string Bootstrap::wkdir() { return name; };
@@ -91,7 +91,7 @@ vector<long> Jackknife::operator()(long size) {
 
   // cut the output
   ndxlist.resize(nitem);
-  return std::move(ndxlist);
+  return ndxlist;
 }
 
 string Jackknife::ratioStr() {

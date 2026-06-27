@@ -1,18 +1,22 @@
-###
-# Copyright (c) 2018  T-Life Research Center, Fudan University, Shanghai, China.
-# See the accompanying Manual for the contributors and the way to cite this work.
-# Comments and suggestions welcome. Please contact
-# Dr. Guanghong Zuo <ghzuo@fudan.edu.cn>
+# ~~~
+# Copyright (c) 2026
+# See the accompanying Manual for the contributors and the way to
+# cite this work. Comments and suggestions welcome. Please contact
+# Dr. Guanghong Zuo <ghzuo@ucas.ac.cn>
 # 
 # @Author: Dr. Guanghong Zuo
-# @Date: 2017-09-01 16:22:53
+# @Date: 2026-05-21 Thursday 13:55:30
 # @Last Modified By: Dr. Guanghong Zuo
-# @Last Modified Time: 2022-12-24 17:19:03
-###
+# @Last Modified Time: 2026-06-26 Friday 20:19:49
+# ~~~
 
-cmake_minimum_required(VERSION 3.12)
-#cmake_policy(SET CMP0012 NEW)
-project (CVTree)
+# presetup
+cmake_minimum_required(VERSION 3.24)
+if(WIN32)
+  set(VCPKG_TARGET_TRIPLET "x64-windows-static" CACHE STRING "")
+endif()
+
+project (CVTreePlus)
 enable_language(CXX)
 
 ## For Compile
@@ -20,58 +24,91 @@ enable_language(CXX)
 SET(EXECUTABLE_OUTPUT_PATH ${PROJECT_BINARY_DIR}/bin)
 SET(LIBRARY_OUTPUT_PATH ${PROJECT_BINARY_DIR}/lib)
 LINK_DIRECTORIES(${LIBRARY_OUTPUT_PATH})
+# SET(CMAKE_CXX_FLAGS "-Wall")
 SET(CMAKE_VERBOSE_MAKEFILE on)
-ADD_DEFINITIONS("-O3 -std=c++17")
-#set(CMAKE_FIND_LIBRARY_SUFFIXES .a .tbd .dylib .so)
+
+# using C++17
+set(CMAKE_CXX_STANDARD 17)
+set(CMAKE_CXX_STANDARD_REQUIRED ON)
+set(CMAKE_CXX_EXTENSIONS OFF)
+
+#### for diffenet os
+if(MSVC)
+  # For Debug
+  add_compile_options("$<$<CONFIG:Debug>:/Od>")
+  add_compile_options("$<$<CONFIG:Debug>:/Zi>")
+  add_compile_options("$<$<CONFIG:Debug>:/RTC1>")
+  add_compile_options("$<$<CONFIG:Debug>:/bigobj>")
+  set(CMAKE_EXE_LINKER_FLAGS_DEBUG
+    "${CMAKE_EXE_LINKER_FLAGS_DEBUG} /DEBUG:FULL")
+  # For Release
+  add_compile_options("$<$<CONFIG:Release>:/O2>")
+  add_compile_options("$<$<CONFIG:Release>:/Oy>") 
+  add_compile_options("$<$<CONFIG:Release>:/Ot>")
+  add_compile_options("$<$<CONFIG:Release>:/GL>") 
+  add_compile_options("$<$<CONFIG:Release>:/Gy>")   
+  add_compile_options("$<$<CONFIG:Release>:/bigobj>") 
+  add_compile_options("$<$<CONFIG:Release>:/Qpar>") 
+  set(CMAKE_EXE_LINKER_FLAGS_RELEASE
+    "${CMAKE_EXE_LINKER_FLAGS_RELEASE} /LTCG /OPT:REF /OPT:ICF /DEBUG:NONE")
+  # C++17 definition
+  add_compile_definitions(_HAS_STD_BYTE=0)
+else()
+  add_compile_options("$<$<CONFIG:Release>:-O3>")
+  add_compile_options("$<$<CONFIG:Debug>:-g>")
+  add_compile_options("$<$<CONFIG:Debug>:-O0>")
+  add_compile_options("$<$<CONFIG:Debug>:-fno-inline>")
+  add_compile_options("$<$<CONFIG:Debug>:-fno-omit-frame-pointer>")
+endif()
+
+# static option
+option(STATIC "Build as a static library" OFF)
+if(STATIC)
+  message(STATUS "Building with STATIC=ON")
+  if(APPLE)
+    # set(CMAKE_EXE_LINKER_FLAGS "-static-openmp")
+    set(CMAKE_FIND_LIBRARY_SUFFIXES .tbd .a .dylib)
+    set(CMAKE_OSX_ARCHITECTURES
+        "x86_64;arm64"
+        CACHE STRING "" FORCE)
+    set(CMAKE_OSX_DEPLOYMENT_TARGET
+        "11.0"
+        CACHE STRING "")
+  elseif(UNIX OR LINUX)
+    set(CMAKE_FIND_LIBRARY_SUFFIXES .a .so)
+    set(CMAKE_EXE_LINKER_FLAGS "-static -static-libstdc++ -static-libgcc")
+  elseif(WIN32)
+    set(CMAKE_MSVC_RUNTIME_LIBRARY "MultiThreaded$<$<CONFIG:Debug>:Debug>")
+  else()
+    message(FATAL_ERROR "Unknown platform")
+  endif()
+endif()
+
+# if (APPLE) # for brew library on MacOS
+#   list(APPEND CMAKE_FIND_ROOT_PATH "/usr/local/opt")
+# endif ()
 
 ### use CANDA library
-if (NOT $ENV{CONDA_PREFIX} STREQUAL "")
-  message(STATUS "CURRENT CONDA PREFIX: $ENV{CONDA_PREFIX}")
-  include_directories(BEFORE $ENV{CONDA_PREFIX}/include)
-  # link_directories(BEFORE $ENV{CONDA_PREFIX}/lib)
-endif ()
+# if (NOT $ENV{CONDA_PREFIX} STREQUAL "")
+#   message(STATUS "CURRENT CONDA PREFIX: $ENV{CONDA_PREFIX}")
+#   include_directories(BEFORE $ENV{CONDA_PREFIX}/include)
+#   link_directories(BEFORE $ENV{CONDA_PREFIX}/lib)
+# endif ()
 
-### Check required LIABRARIES
-set(REQUIRED_LIBRARIES ${REQUIRED_LIBRARIES} z)
-foreach(LIB ${REQUIRED_LIBRARIES})
-  find_library(THE${LIB} ${LIB})
-  if(THE${LIB})
-    message("-- Found library " ${LIB} ": " ${THE${LIB}})
-    LINK_LIBRARIES(${LIB})
-  else()
-    message(FATAL_ERROR ${LIB} " library not found!")
-  endif()
-endforeach()
+# Check the OPENMP
+find_package(OpenMP)
+if(OPENMP_FOUND)
+  set(CMAKE_C_FLAGS "${CMAKE_C_FLAGS} ${OpenMP_C_FLAGS}")
+  set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} ${OpenMP_CXX_FLAGS}")
+endif()
+
+# Check required ZLIB
+find_package(ZLIB REQUIRED)
+link_directories(${ZLIB_LIBRARY_DIRS})
+link_libraries(${ZLIB_LIBRARIES})
 
 ### find the nlohmann json
 find_package(nlohmann_json 3.6 REQUIRED)
-
-### Check the OPENMP
-find_package(OpenMP REQUIRED)
-if (OPENMP_FOUND)
-  set (CMAKE_C_FLAGS "${CMAKE_C_FLAGS} ${OpenMP_C_FLAGS}")
-  set (CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} ${OpenMP_CXX_FLAGS}")
-  if (APPLE)
-    set (CMAKE_EXE_LINKER_FLAGS "${CMAKE_EXE_LINKER_FLAGS} -L/usr/local/lib -lomp")
-  endif ()
-endif()
-
-## check argparse
-find_path(ARGPARSE_INCLUDE_DIR argparse/argparse.hpp)
-if(ARGPARSE_INCLUDE_DIR)
-  message(STATUS "Found argparse: ${ARGPARSE_INCLUDE_DIR}")
-  include_directories(${ARGPARSE_INCLUDE_DIR})
-else()
-  message(STATUS "argparse not found, downloading...")
-  include(FetchContent)
-  FetchContent_Declare(
-    argparse
-    GIT_REPOSITORY https://github.com/p-ranav/argparse.git
-    GIT_TAG        v3.1
-  )
-  FetchContent_MakeAvailable(argparse)
-  include_directories(${argparse_SOURCE_DIR}/include)
-endif()
 
 ### Check HDF5
 find_path(HDF5_INCLUDE NAMES H5Cpp.h)
@@ -102,8 +139,25 @@ else()
   message("-- netCDF format will not support!")
 endif()
 
-## include subdirectories
+## check argparse
+find_path(ARGPARSE_INCLUDE_DIR argparse/argparse.hpp)
+if(ARGPARSE_INCLUDE_DIR)
+  message(STATUS "Found argparse: ${ARGPARSE_INCLUDE_DIR}")
+  include_directories(${ARGPARSE_INCLUDE_DIR})
+else()
+  message(STATUS "argparse not found, downloading...")
+  include(FetchContent)
+  FetchContent_Declare(
+    argparse
+    GIT_REPOSITORY https://github.com/p-ranav/argparse.git
+    GIT_TAG        v3.1
+  )
+  FetchContent_MakeAvailable(argparse)
+  include_directories(${argparse_SOURCE_DIR}/include)
+endif()
+
+## ADD the SUBDIRECTORIES
 ADD_SUBDIRECTORY(kit)
 ADD_SUBDIRECTORY(cv)
+ADD_SUBDIRECTORY(dmtr)
 ADD_SUBDIRECTORY(cvtree)
-

@@ -7,58 +7,326 @@
  * @Author: Dr. Guanghong Zuo
  * @Date: 2022-03-16 12:10:27
  * @Last Modified By: Dr. Guanghong Zuo
- * @Last Modified Time: 2025-12-14 Sunday 11:36:35
+ * @Last Modified Time: 2026-06-24 Wednesday 13:42:12
  */
 
 #include "distmatrix.h"
 
-Mdist::Mdist() : ng(0){};
+/********************************************************************************
+ * @brief Functions for Base Class MdistNoName
+ * 
+ * @param ng number of genome of distance matrix
+ * @param dist distance
+ ********************************************************************************/
+MdistNoName::MdistNoName(int n, double d0) : ng(n) {
+  dist.resize(msize(), d0);
+};
 
-void Mdist::init(const vector<string> &nmlist, bool chk) {
+MdistNoName::MdistNoName(const MdistNoName& org):ng(org.ng), dist(org.dist){};
+
+
+void MdistNoName::resize(size_t n) {
+  ng = n;
+  dist.resize(n * (n - 1) / 2);
+};
+
+// option on sigle item
+double MdistNoName::getdist(size_t i, size_t j) const {
+  if (i < j) {
+    if (j >= ng) {
+      cerr << "Error: the index out of matrix" << endl;
+      exit(4);
+    }
+    return _getdist(i, j);
+  } else if (i > j) {
+    if (i >= ng) {
+      cerr << "Error: the index out of matrix" << endl;
+      exit(4);
+    }
+    return _getdist(j, i);
+  } else {
+    if (j >= ng) {
+      cerr << "Error: the index out of matrix" << endl;
+      exit(4);
+    }
+    return 0.0;
+  }
+};
+
+double MdistNoName::_getdist(size_t i, size_t j) const {
+  return dist[i + (j - 1) * j / 2];
+};
+
+pair<size_t, size_t> MdistNoName::getIndex(size_t ndx) const {
+  if (ndx >= dist.size()) {
+    cerr << "Error: the index out of distance of matrix!" << endl;
+    exit(4);
+  }
+
+  size_t i = 1;
+  while (ndx > (i + 2) * (i - 1) / 2)
+    i++;
+  size_t j = ndx - (i - 1) * i / 2;
+
+  return make_pair(j, i);
+};
+
+void MdistNoName::setdist(size_t i, size_t j, double d) {
+  if (i < j) {
+    if (j >= ng) {
+      cerr << "Error: the index out of matrix" << endl;
+      exit(4);
+    }
+    return _setdist(i, j, d);
+  } else {
+    if (i >= ng) {
+      cerr << "Error: the index out of matrix" << endl;
+      exit(4);
+    }
+    return _setdist(j, i, d);
+  }
+};
+
+void MdistNoName::_setdist(size_t i, size_t j, double d) {
+  dist[i + j * (j - 1) / 2] = d;
+};
+
+void MdistNoName::setdist(size_t i, double d) { dist[i] = d; };
+
+void MdistNoName::_addupdist(size_t i, size_t j, double d) {
+  dist[i + j * (j - 1) / 2] += d;
+};
+
+void MdistNoName::addupdist(size_t i, size_t j, double d) {
+  if (i < j) {
+    if (j >= ng) {
+      cerr << "Error: the index out of matrix" << endl;
+      exit(4);
+    }
+    _addupdist(i, j, d);
+  } else {
+    if (i >= ng) {
+      cerr << "Error: the index out of matrix" << endl;
+      exit(4);
+    }
+    _addupdist(j, i, d);
+  }
+};
+
+// reset distance 
+void MdistNoName::resetDist(double d0) {
+  for (auto &d : dist)
+    d = d0;
+}
+
+// reinitial the distance to NAN
+void MdistNoName::resetDist() {
+  for (auto &d : dist)
+    d = NAN;
+}
+
+// global options
+size_t MdistNoName::size() const { return ng; };
+
+size_t MdistNoName::msize() const { return ng * (ng - 1) / 2; };
+
+size_t MdistNoName::capacity() const {
+  return dist.capacity() * sizeof(double) + sizeof(ng);
+};
+
+
+int MdistNoName::chkNAN(const vector<size_t> &ndx,
+                  vector<pair<size_t, size_t>> &nandist) const {
+
+  for (size_t i = 0; i < ndx.size(); ++i) {
+    if (ndx[i] >= ng) {
+      cerr << "The index " << ndx[i] << " is out the size of matrix " << ng
+           << endl;
+      exit(3);
+    }
+
+    for (size_t j = 0; j < i; ++j) {
+      if (std::isnan(getdist(ndx[i], ndx[j])))
+        nandist.emplace_back(ndx[i], ndx[j]);
+    }
+  }
+
+  return nandist.size();
+};
+
+int MdistNoName::chkAllNAN(vector<pair<size_t, size_t>> &nandist) const {
+  for (size_t i = 0; i < ng; ++i) {
+    for (size_t j = 0; j < i; ++j) {
+      if (std::isnan(_getdist(j, i)))
+        nandist.emplace_back(i, j);
+    }
+  }
+  return nandist.size();
+};
+
+//.... the number of NAN of ith line
+int MdistNoName::nNAN(size_t i) const {
+  int n(0);
+  size_t j = 0;
+  for (; j < i; ++j) {
+    if (std::isnan(_getdist(j, i)))
+      ++n;
+  }
+
+  for (++j; j < ng; ++j) {
+    if (std::isnan(_getdist(i, j)))
+      ++n;
+  }
+  return n;
+};
+
+//.... number of NAN in the matrix
+int MdistNoName::nNAN() const {
+  int n(0);
+  for (size_t i = 0; i < ng; ++i) {
+    for (size_t j = i + 1; j < ng; ++j) {
+      if (std::isnan(_getdist(i, j)))
+        ++n;
+    }
+  }
+  return n;
+};
+
+bool MdistNoName::isNAN(size_t i, size_t j) const {
+  return std::isnan(getdist(i, j));
+};
+
+bool MdistNoName::isNAN(size_t m) const { return std::isnan(dist[m]); };
+
+//.... has NAN in the ith line
+bool MdistNoName::hasNAN(size_t i) const {
+  size_t j = 0;
+  for (; j < i; ++j) {
+    if (std::isnan(_getdist(j, i)))
+      return true;
+  }
+
+  for (++j; j < ng; ++j) {
+    if (std::isnan(_getdist(i, j)))
+      return true;
+  }
+  return false;
+};
+
+//.... has NAN in the matrix
+bool MdistNoName::hasNAN() const {
+  for (size_t i = 0; i < msize(); ++i) {
+    if (std::isnan(dist[i]))
+      return true;
+  }
+  return false;
+};
+
+// for plus
+void MdistNoName::operator+=(const MdistNoName& b) {
+  for(int i=0; i<dist.size(); ++i){
+    dist[i] += b.dist[i];
+  }
+};
+
+
+// .. the infomation of matrix
+string MdistNoName::info() const {
+
+  string str("The dimension of the distance matrix is: ");
+  str += to_string(ng);
+
+  int n = nNAN();
+  size_t m = msize();
+  if (n == 0) {
+    str += "\nAll distances are filled";
+  } else if (n < m) {
+    str += "\n" + to_string(n) + "/" + to_string(m) + " distances are blank";
+  } else {
+    str += "\nAll " + to_string(n) + " distances are blank";
+  }
+
+  return str;
+}
+
+// distance scaling
+void MdistNoName::scale(const string &scl) {
+  if (scl.empty()) {
+    theInfo("No scaling method are used on distance matrix.");
+  }else if (scl == "log") {
+#pragma omp parallel for
+    for (size_t i = 0; i < ng; ++i) {
+      dist[i] = log2(1.0 + dist[i]);
+    }
+    theInfo("Scaling the distance matrix by log function.");
+  } else if (scl == "sqrt") {
+#pragma omp parallel for
+    for (size_t i = 0; i < ng; ++i) {
+      dist[i] = sqrt(dist[i]);
+    }
+    theInfo("Scaling the distance matrix by sqrt function.");
+    } else if (scl == "cbrt") {
+#pragma omp parallel for
+    for (size_t i = 0; i < ng; ++i) {
+      dist[i] = cbrt(dist[i]);
+    }
+    theInfo("Scaling the distance matrix by cbrt function.");
+  } else {
+    cerr << "Error: The distance scaling method is not supported." << endl;
+    exit(1);
+  }
+};
+
+/********************************************************************************
+ * @brief Function for Matrix of Distance with Genome Name
+ * 
+ * @param name vector for genome name 
+ ********************************************************************************/
+
+void Mdist::init(const vector<string> &nmlist, double d0, bool chk) {
   ng = nmlist.size();
   name = nmlist;
-  dist.resize(msize(), NAN);
+  dist.resize(msize(), d0);
   if (chk)
     cleanName();
+};
+
+void Mdist::init(size_t n, double d0) {
+  ng = n;
+  name.resize(n);
+  dist.resize(msize(), d0);
 };
 
 // read the tranditional infile for the distance matrix
 bool Mdist::readmtx(const string &file) {
   bool done = false;
   if (!fileExists(file)) {
+#pragma omp critical
+    { theInfo("Cannot find dm file " + file); }
     return done;
   }
 
 #ifdef _HDF5
-  const vector<unsigned char> hdf5Magic = {0x89, 0x48, 0x44, 0x46,
-                                           0x0D, 0x0A, 0x1A, 0x0A};
-  if (getMagicNumber(file, hdf5Magic.size()) == hdf5Magic) {
 #pragma omp critical
-    done = readmtxh5(file);
+  { done = readmtxh5(file); }
+  if (done)
     return done;
-  }
 #endif // _HDF5
 
 #ifdef _NETCDF
-  const vector<unsigned char> NetCDFMagic = {'C', 'D', 'F'};
-  if (getMagicNumber(file, NetCDFMagic.size()) == NetCDFMagic) {
 #pragma omp critical
-    done = readmtxnc(file);
+  { done = readmtxnc(file); }
+  if (done)
     return done;
-  }
 #endif // _NETCDF
 
-  if (getsuffix(file) == "txt") {
-    return readmtxtxt(file);
-  } else {
-    return readmtxbin(file);
-  }
+  return readmtxtxt(file);
 };
 
 // select the distance matrix file type
 void Mdist::writemtx(const string &file) {
 #ifdef _NETCDF
-  if (getsuffix(file) == "nc") {
+  if (getsuffix(file) != "txt" && getsuffix(file) != "h5") {
 #pragma omp critical
     { writemtxnc(file); }
     return;
@@ -66,19 +334,14 @@ void Mdist::writemtx(const string &file) {
 #endif // _NETCDF
 
 #ifdef _HDF5
-  if (getsuffix(file) == "h5") {
+  if (getsuffix(file) != "txt") {
 #pragma omp critical
     { writemtxh5(file); }
     return;
   }
 #endif // _hDF5
 
-  if (getsuffix(file) == "txt") {
-    writemtxtxt(file);
-  } else {
-    writemtxbin(file);
-  }
-
+  writemtxtxt(file);
   return;
 };
 
@@ -94,13 +357,13 @@ bool Mdist::readmtxtxt(const string &file) {
   getline(dd, line);
   resize(stoi(line));
 
-  long idist(0);
+  int idist(0);
   for (size_t i = 0; i < ng; ++i) {
     string line;
     if (getline(dd, line) && !line.empty()) {
       istringstream iss(line);
       iss >> name[i];
-      for (long j = 0; j < i; ++j)
+      for (int j = 0; j < i; ++j)
         iss >> dist[idist++];
       idist++;
     }
@@ -127,84 +390,6 @@ void Mdist::writemtxtxt(const string &file) {
   }
 }
 
-// read binary infile for the distance matrix
-bool Mdist::readmtxbin(const string &file) {
-  gzFile fp;
-  if ((fp = gzopen(file.c_str(), "rb")) == NULL) {
-    cerr << "matrix file not found: \"" << file << '"' << endl;
-    exit(1);
-  }
-
-  // read and set the size of matrix
-  string head;
-  long nsize;
-  if (gzline(fp, head) != -1) {
-    str2number(head, nsize);
-    resize(nsize);
-  } else {
-    cerr << "Failed to read the number of genomes in " << file << endl;
-    exit(10);
-  }
-
-  // read the name of genomes
-  for (auto i = 0; i < nsize; ++i) {
-    string line;
-    if (gzline(fp, line) != -1) {
-      name[i] = line;
-    } else {
-      cerr << "Failed to read genome names at line " << i << " of " << file
-           << endl;
-      exit(8);
-    }
-  }
-
-  // read the distance
-  for (auto &d : dist) {
-    gzread(fp, (char *)&d, sizeof(d));
-  };
-  gzclose(fp);
-
-  return true;
-};
-
-// write the binary file for the distance matrix
-void Mdist::writemtxbin(const string &file) {
-  mkpath(file);
-  gzFile fp;
-  if ((fp = gzopen(file.c_str(), "wb")) == NULL) {
-    cerr << "Error write binary matrix file: " << file << endl;
-    exit(1);
-  }
-
-  // write the size of matrix
-  string head = to_string(ng) + "\n";
-  gzputs(fp, head.c_str());
-
-  // output the data into a string stream at first
-  for (auto &gn : name) {
-    string line = gn + "\n";
-    gzputs(fp, line.c_str());
-  }
-
-  // write the distance
-  size_t nWidth = 1048576;
-  long nTotal = msize() * sizeof(double);
-  char *pos = (char *)dist.data();
-  long nBlock = nTotal / nWidth;
-  for (auto i = 0; i < nBlock; ++i) {
-    gzwrite(fp, pos, nWidth);
-    pos += nWidth;
-  }
-  size_t nTail = nTotal % nWidth;
-  if (nTail != 0)
-    gzwrite(fp, pos, nTail);
-  // for(auto& d : dist){
-  //   gzwrite(fp, &d, sizeof(d));
-  // }
-
-  gzclose(fp);
-}
-
 #ifdef _NETCDF
 // read the netcdf file for the distance matrix
 bool Mdist::readmtxnc(const string &file) {
@@ -224,7 +409,7 @@ bool Mdist::readmtxnc(const string &file) {
   NcVar *spname = mtxFile.get_var("spname");
   long counts[2] = {1, lenWord};
   char aname[lenWord];
-  for (long i = 0; i < ngenome; ++i) {
+  for (int i = 0; i < ngenome; ++i) {
     spname->set_cur(i, 0);
     spname->get(aname, counts);
     name[i] = aname;
@@ -237,14 +422,14 @@ bool Mdist::readmtxnc(const string &file) {
 
   // set the distance
   if (nmtx == ngenome * (ngenome - 1) / 2) {
-    for (long i = 0; i < nmtx; ++i)
+    for (int i = 0; i < nmtx; ++i)
       dist[i] = fdist[i];
   } else {
     // when the size is ng*(ng+1)/2
     size_t ndx(0);
-    for (long i = 1; i < ng; ++i) {
-      long m = (i + 1) * i / 2;
-      for (long j = 0; j < i; ++j) {
+    for (int i = 1; i < ng; ++i) {
+      int m = (i + 1) * i / 2;
+      for (int j = 0; j < i; ++j) {
         dist[ndx++] = fdist[m + j];
       }
     }
@@ -285,7 +470,7 @@ void Mdist::writemtxnc(const string &file) {
   NcDim *mtxdist = mtxFile.add_dim("matrix", dist.size());
   NcVar *distance = mtxFile.add_var("distance", ncFloat, mtxdist);
   float *vdm = new float[dist.size()];
-  for (long i = 0; i < dist.size(); ++i)
+  for (int i = 0; i < dist.size(); ++i)
     vdm[i] = dist[i];
   distance->put(vdm, dist.size());
   delete[] vdm;
@@ -365,7 +550,7 @@ void Mdist::reduce(const vector<size_t> &ndx) {
 
   // resize the matrix
   resize(ndx.size());
-  for (long i = 0; i < ng; ++i) {
+  for (int i = 0; i < ng; ++i) {
     if (ndx[i] >= tmpName.size()) {
       cerr << "The index " << ndx[i] << " is out the size of matrix "
            << tmpName.size() << endl;
@@ -373,7 +558,7 @@ void Mdist::reduce(const vector<size_t> &ndx) {
     }
 
     name[i] = tmpName[ndx[i]];
-    for (long j = 0; j <= i; ++j) {
+    for (int j = 0; j <= i; ++j) {
       size_t itmp = ndx[i] < ndx[j] ? ndx[i] + ndx[j] * (ndx[j] - 1) / 2
                                     : ndx[j] + ndx[i] * (ndx[i] - 1) / 2;
       _setdist(j, i, tmpDist[itmp]);
@@ -404,10 +589,10 @@ void Mdist::reduce(const vector<string> &nlist) {
 // ... extend the matrix
 void Mdist::extend(const vector<string> &nlist, const vector<double> &dd) {
 
-  long orgSize = ng;
-  long orgDistSize = dist.size();
-  long newSize = ng + nlist.size();
-  long newDistsize = msize(newSize);
+  int orgSize = ng;
+  int orgDistSize = dist.size();
+  int newSize = ng + nlist.size();
+  int newDistsize = newSize * (newSize + 1) / 2;
 
   if (dd.size() != newDistsize - orgDistSize) {
     cerr << "Error: the number of the append vector is unmatched!!" << endl;
@@ -418,21 +603,21 @@ void Mdist::extend(const vector<string> &nlist, const vector<double> &dd) {
   resize(newSize);
 
   // add the name
-  for (long i = 0; i < nlist.size(); ++i)
+  for (int i = 0; i < nlist.size(); ++i)
     name[orgSize + i] = nlist[i];
 
   // add the distance
-  for (long i = 0; i < dd.size(); ++i)
+  for (int i = 0; i < dd.size(); ++i)
     dist[orgDistSize + i] = dd[i];
 };
 
 // ... extend matrix by name list
 void Mdist::extend(const vector<string> &nlist) {
-  long orgSize = ng;
-  long newSize = ng + nlist.size();
+  int orgSize = ng;
+  int newSize = ng + nlist.size();
 
   resize(newSize);
-  for (long i = 0; i < nlist.size(); ++i)
+  for (int i = 0; i < nlist.size(); ++i)
     name[orgSize + i] = nlist[i];
 };
 
@@ -446,7 +631,7 @@ bool Mdist::name2ndx(const vector<string> &nm, vector<size_t> &ndx) const {
 
   // resize the matrix
   ndx.resize(name.size());
-  for (long i = 0; i < nm.size(); ++i) {
+  for (int i = 0; i < nm.size(); ++i) {
     if (mapMI.find(nm[i]) == mapMI.end()) {
       cerr << "\nCannot find the genome " << nm[i] << "in the matrix file\n"
            << endl;
@@ -460,198 +645,27 @@ bool Mdist::name2ndx(const vector<string> &nm, vector<size_t> &ndx) const {
 
 bool Mdist::ndx2name(const vector<size_t> &ndx, vector<string> &nm) const {
   nm.resize(ndx.size());
-  for (long i = 0; i < ndx.size(); ++i)
+  for (int i = 0; i < ndx.size(); ++i)
     nm[i] = getname(i);
   return true;
 };
 
 // for check NAN distance
-long Mdist::chkNAN(const vector<string> &gname,
-                   vector<pair<size_t, size_t>> &nandist) const {
+int Mdist::chkNAN(const vector<string> &gname,
+                  vector<pair<size_t, size_t>> &nandist) const {
 
   vector<size_t> ndx;
   name2ndx(gname, ndx);
-  return chkNAN(ndx, nandist);
+  return MdistNoName::chkNAN(ndx, nandist);
 };
 
-long Mdist::chkNAN(const vector<size_t> &ndx,
-                   vector<pair<size_t, size_t>> &nandist) const {
-
-  for (size_t i = 0; i < ndx.size(); ++i) {
-    if (ndx[i] >= ng) {
-      cerr << "The index " << ndx[i] << " is out the size of matrix " << ng
-           << endl;
-      exit(3);
-    }
-
-    for (size_t j = 0; j < i; ++j) {
-      if (std::isnan(getdist(ndx[i], ndx[j])))
-        nandist.emplace_back(ndx[i], ndx[j]);
-    }
-  }
-
-  return nandist.size();
-};
-
-long Mdist::chkAllNAN(vector<pair<size_t, size_t>> &nandist) const {
-  for (size_t i = 0; i < ng; ++i) {
-    for (size_t j = 0; j < i; ++j) {
-      if (std::isnan(_getdist(j, i)))
-        nandist.emplace_back(i, j);
-    }
-  }
-  return nandist.size();
-};
-
-//.... the number of NAN of ith line
-long Mdist::nNAN(size_t i) const {
-  long n(0);
-  size_t j = 0;
-  for (; j < i; ++j) {
-    if (std::isnan(_getdist(j, i)))
-      ++n;
-  }
-
-  for (++j; j < ng; ++j) {
-    if (std::isnan(_getdist(i, j)))
-      ++n;
-  }
-  return n;
-};
-
-//.... number of NAN in the matrix
-long Mdist::nNAN() const {
-  long n(0);
-  for (size_t i = 0; i < ng; ++i) {
-    for (size_t j = i + 1; j < ng; ++j) {
-      if (std::isnan(_getdist(i, j)))
-        ++n;
-    }
-  }
-  return n;
-};
-
-bool Mdist::isNAN(size_t i, size_t j) const {
-  return std::isnan(getdist(i, j));
-};
-
-bool Mdist::isNAN(size_t m) const { return std::isnan(dist[m]); };
-
-//.... has NAN in the ith line
-bool Mdist::hasNAN(size_t i) const {
-  size_t j = 0;
-  for (; j < i; ++j) {
-    if (std::isnan(_getdist(j, i)))
-      return true;
-  }
-
-  for (++j; j < ng; ++j) {
-    if (std::isnan(_getdist(i, j)))
-      return true;
-  }
-  return false;
-};
-
-//.... has NAN in the matrix
-bool Mdist::hasNAN() const {
-  size_t m = msize();
-  for (size_t i = 0; i < msize(); ++i) {
-    if (std::isnan(dist[i]))
-      return true;
-  }
-  return false;
-};
-
-// .. the infomation of matrix
-string Mdist::info() const {
-
-  string str("The dimension of the distance matrix is: ");
-  str += to_string(ng);
-
-  long n = nNAN();
-  long m = msize();
-  if (n == 0) {
-    str += "\nAll distances are filled";
-  } else if (n < m) {
-    str += "\n" + to_string(n) + "/" + to_string(m) + " distances are blank";
-  } else {
-    str += "\nAll " + to_string(n) + " distances are blank";
-  }
-
-  return str;
-}
 
 // .. reset the size of the matrix
 void Mdist::resize(size_t n) {
   ng = n;
   name.resize(n);
-  dist.resize(msize(), NAN);
+  dist.resize(n * (n - 1) / 2);
 };
-
-// option on sigle item
-double Mdist::getdist(size_t i, size_t j) const {
-  if (i < j) {
-    if (j >= ng) {
-      cerr << "Error: the index out of matrix" << endl;
-      exit(4);
-    }
-    return _getdist(i, j);
-  } else if (i > j) {
-    if (i >= ng) {
-      cerr << "Error: the index out of matrix" << endl;
-      exit(4);
-    }
-    return _getdist(j, i);
-  } else {
-    if (j >= ng) {
-      cerr << "Error: the index out of matrix" << endl;
-      exit(4);
-    }
-    return 0.0;
-  }
-};
-
-double Mdist::_getdist(size_t i, size_t j) const {
-  return dist[i + (j - 1) * j / 2];
-};
-
-double Mdist::getdist(size_t i) const { return dist[i]; }
-
-pair<size_t, size_t> Mdist::getIndex(size_t ndx) const {
-  if (ndx >= dist.size()) {
-    cerr << "Error: the index out of distance of matrix!" << endl;
-    exit(4);
-  }
-
-  size_t i = 1;
-  while (ndx > (i + 2) * (i - 1) / 2)
-    i++;
-  size_t j = ndx - (i - 1) * i / 2;
-
-  return make_pair(j, i);
-};
-
-void Mdist::setdist(size_t i, size_t j, double d) {
-  if (i < j) {
-    if (j >= ng) {
-      cerr << "Error: the index out of matrix" << endl;
-      exit(4);
-    }
-    return _setdist(i, j, d);
-  } else {
-    if (i >= ng) {
-      cerr << "Error: the index out of matrix" << endl;
-      exit(4);
-    }
-    return _setdist(j, i, d);
-  }
-};
-
-void Mdist::_setdist(size_t i, size_t j, double d) {
-  dist[i + j * (j - 1) / 2] = d;
-};
-
-void Mdist::setdist(size_t i, double d) { dist[i] = d; };
 
 string Mdist::getname(size_t i) const { return name[i]; };
 string Mdist::getcode(size_t i) const {
@@ -662,40 +676,12 @@ void Mdist::setname(size_t i, const string &str) { name[i] = str; };
 
 vector<string> Mdist::getNameList() const { return name; };
 
-void Mdist::writeNameList(const string &file) const {
-  mkpath(file);
-  ofstream ofs(file);
-  if (!ofs.is_open()) {
-    cerr << "Error opening file: " << file << endl;
-    exit(1);
-  }
-
-  ofs << strjoin(name.begin(), name.end(), '\n') << endl;
-  ofs.close();
-};
-
 // format the genome name
 void Mdist::cleanName() {
-  for (long i = 0; i < ng; ++i) {
+  for (int i = 0; i < ng; ++i) {
     name[i] = name[i].substr(name[i].find_last_of("/>") + 1);
   }
 };
-
-// reinitial the distance to a value(default is NAN)
-void Mdist::resetDist(double dd) {
-  for (auto &d : dist)
-    d = dd;
-}
-
-// set the distance by a vector
-void Mdist::resetDist(const vector<double> &vd) {
-  if (dist.size() == vd.size()) {
-    dist = vd;
-  } else {
-    cerr << "Error: The length of two vector is not equal in resetDist" << endl;
-    exit(1);
-  }
-}
 
 // assign distance by other distance matrix
 void Mdist::assign(const Mdist &dm, vector<size_t> &hit) {
@@ -810,43 +796,5 @@ void Mdist::assignByCode(const string &refdm) {
       if (!hasNAN())
         return;
     }
-  }
-};
-
-// global options
-size_t Mdist::size() const { return ng; };
-
-size_t Mdist::msize(size_t n) const { return n * (n - 1) / 2; };
-size_t Mdist::msize() const { return msize(ng); };
-
-size_t Mdist::capacity() const {
-  return dist.capacity() * sizeof(double) + sizeof(ng);
-};
-
-// distance scaling
-void Mdist::scale(const string &scl) {
-  if (scl.empty()) {
-    theInfo("No scaling method are used on distance matrix.");
-  }else if (scl == "log") {
-#pragma omp parallel for
-    for (size_t i = 0; i < ng; ++i) {
-      dist[i] = log2(1.0 + dist[i]);
-    }
-    theInfo("Scaling the distance matrix by log function.");
-  } else if (scl == "sqrt") {
-#pragma omp parallel for
-    for (size_t i = 0; i < ng; ++i) {
-      dist[i] = sqrt(dist[i]);
-    }
-    theInfo("Scaling the distance matrix by sqrt function.");
-    } else if (scl == "cbrt") {
-#pragma omp parallel for
-    for (size_t i = 0; i < ng; ++i) {
-      dist[i] = cbrt(dist[i]);
-    }
-    theInfo("Scaling the distance matrix by cbrt function.");
-  } else {
-    cerr << "Error: The distance scaling method is not supported." << endl;
-    exit(1);
   }
 };

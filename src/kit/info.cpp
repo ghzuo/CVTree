@@ -7,7 +7,7 @@
  * @Author: Dr. Guanghong Zuo
  * @Date: 2022-03-16 12:10:28
  * @Last Modified By: Dr. Guanghong Zuo
- * @Last Modified Time: 2025-11-26 Wednesday 17:49:39
+ * @Last Modified Time: 2026-06-16 Tuesday 08:57:23
  */
 
 #define THEINFO
@@ -32,7 +32,7 @@ auto Timer::elapsed() {
  * @brief Construct a new Info:: Info object
  * 
  ********************************************************************************/
-Info::Info() : dep(0), quiet(false){};
+Info::Info() : quiet(false), dep(0){};
 
 Info::~Info() {
   //... destroy the lock

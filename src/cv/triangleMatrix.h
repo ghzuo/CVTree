@@ -8,7 +8,7 @@
  * @Author: Dr. Guanghong Zuo
  * @Date: 2026-05-15 22:54:26
  * @Last Modified By: Dr. Guanghong Zuo
- * @Last Modified Time: 2026-05-16 13:25:58
+ * @Last Modified Time: 2026-05-31 Sunday 18:40:23
  */
 
 
@@ -30,11 +30,12 @@ using namespace std;
 
 struct TriangleHeader {
   string name;
-  long nsize = 0;
+  long ngene = 0;
+  long nsize = -1;
 
   TriangleHeader() = default;
-  explicit TriangleHeader(long n) : nsize(n){};
-  explicit TriangleHeader(const string &);
+  TriangleHeader(long n) : ngene(n){};
+  TriangleHeader(const string &);
   void read(gzFile &);
   void write(gzFile &) const;
   friend ostream &operator<<(ostream &, const TriangleHeader &);
@@ -72,7 +73,7 @@ struct Mtriangle {
   size_t index(size_t, size_t) const;
   size_t _index(size_t, size_t) const;
   string outIndex(size_t, size_t) const;
-  size_t nVertex() const { return header.nsize; }
+  size_t nVertex() const { return header.ngene; }
 
   // output info
   string info() const;

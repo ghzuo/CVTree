@@ -8,7 +8,7 @@
  * @Author: Dr. Guanghong Zuo
  * @Date: 2022-11-18 10:52:01
  * @Last Modified By: Dr. Guanghong Zuo
- * @Last Modified Time: 2024-05-12 16:08:51
+ * @Last Modified Time: 2026-06-24 Wednesday 17:43:49
  */
 
 #ifndef MARKTREE_H
@@ -23,10 +23,10 @@ struct MarkNode : public Node {
   MarkNode() = default;
 
   static MarkNode *initial();
-  virtual Node *reproduct();
-  virtual Node *reproduct(size_t);
-  virtual Node *reproduct(size_t, const string &);
-  virtual Node *reproduct(size_t, const vector<Node *> &);
+  Node *reproduct() override;
+  Node *reproduct(size_t) override;
+  Node *reproduct(size_t, const string &) override;
+  Node *reproduct(size_t, const vector<Node *> &) override;
 
   void setOneContent(const size_t nItems, const size_t iItem);
   void flipContent();

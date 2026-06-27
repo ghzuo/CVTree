@@ -7,40 +7,12 @@
  * @Author: Dr. Guanghong Zuo
  * @Date: 2022-03-16 12:10:27
  * @Last Modified By: Dr. Guanghong Zuo
- * @Last Modified Time: 2025-12-14 Sunday 17:40:21
+ * @Last Modified Time: 2026-06-03 Wednesday 10:23:37
  */
 
-#include "distmeth.h"
-
-/// the create function
-DistMeth *DistMeth::create(const string &methStr) {
-
-  // create the distance method
-  DistMeth *meth;
-  if (methStr == "Cosine") {
-    meth = new Cosine();
-  } else if (methStr == "Euclidean") {
-    meth = new Euclidean();
-  } else if (methStr == "InterList") {
-    meth = new InterList();
-  } else if (methStr == "Min2Max") {
-    meth = new Min2Max();
-  } else if (methStr == "InterSet") {
-    meth = new InterSet();
-  } else if (methStr == "Jaccard" || methStr == "ItoU") {
-    meth = new ItoU();
-  } else if (methStr == "Dice") {
-    meth = new Dice();
-  } else {
-    cerr << "Unknow Distance Method: " << methStr << endl;
-    exit(3);
-  }
-
-  return meth;
-}
-
+#include "stephandle.h"
 /// set max memory
-void DistMeth::setMaxMem(float ms, size_t ng, size_t nk) {
+void StepHandle::setMaxMem(float ms, size_t ng, size_t nk) {
   float maxNameLen = 2048.0;
   float giga = 1073741824.0;
   float bs =
@@ -48,8 +20,8 @@ void DistMeth::setMaxMem(float ms, size_t ng, size_t nk) {
   maxM = ms - bs;
 };
 
-/// for DistMeth
-void DistMeth::setflist(const vector<string> &flist) {
+/// for StepHandle
+void StepHandle::setflist(const vector<string> &flist) {
   cvlist.clear();
   restlist.clear();
   cvlist.reserve(flist.size());
@@ -60,7 +32,7 @@ void DistMeth::setflist(const vector<string> &flist) {
   }
 };
 
-float DistMeth::setStep(const Mdist &dm) {
+float StepHandle::setStep(const Mdist &dm) { 
   // sort restlist by number of NAN
   sort(restlist.begin(), restlist.end(),
        [](auto &a, auto &b) { return a->nNAN < b->nNAN; });
@@ -89,7 +61,7 @@ float DistMeth::setStep(const Mdist &dm) {
   return size;
 }
 
-void DistMeth::updateStep(const Mdist &dm) {
+void StepHandle::updateStep(const Mdist &dm) {
   // clean cv in the steplist
   for (auto &item : steplist) {
     item->clear();
@@ -113,24 +85,23 @@ void DistMeth::updateStep(const Mdist &dm) {
   restlist.swap(nanlist);
 }
 
-size_t DistMeth::length() const { return steplist.size(); };
+size_t StepHandle::length() const { return steplist.size(); };
 
-void DistMeth::fillBlock() {
+void StepHandle::fillBlock() {
 #pragma omp parallel for
   for (auto i = 0; i < steplist.size(); ++i) {
     steplist[i]->fill();
-    preprocess(steplist[i]->cv);
   }
   return;
 };
 
-void DistMeth::setdist4NAN(Mdist &dm, const CVitem &it1, const CVitem &it2) {
+void StepHandle::setdist4NAN(Mdist &dm, const CVitem &it1, const CVitem &it2) {
   if (dm.isNAN(it1.ndx, it2.ndx)) {
-    dm.setdist(it1.ndx, it2.ndx, dist(it1.cv, it2.cv));
+    dm.setdist(it1.ndx, it2.ndx, it1.cv.calcDist(it2.cv));
   }
 };
 
-void DistMeth::calcInDist(Mdist &dm) {
+void StepHandle::calcInDist(Mdist &dm) {
   // for the intro-distances between the genomes
   OMP4TriAngleLoop loopOpt(steplist.size());
 #pragma omp parallel for
@@ -148,13 +119,12 @@ void DistMeth::calcInDist(Mdist &dm) {
   return;
 };
 
-void DistMeth::calcOutDist(Mdist &dm) {
+void StepHandle::calcOutDist(Mdist &dm) {
 // for the intro-distances between the genomes
 #pragma omp parallel for
   for (auto i = 0; i < restlist.size(); ++i) {
     // read an orginal cv
     restlist[i]->fill();
-    preprocess(restlist[i]->cv);
 
     // obtain the distances between the genome and the extend genomes
     for (auto j = 0; j < steplist.size(); ++j) {
@@ -165,7 +135,7 @@ void DistMeth::calcOutDist(Mdist &dm) {
   return;
 };
 
-void DistMeth::execute(const vector<string> &flist, Mdist &dm) {
+void StepHandle::execute(const vector<string> &flist, Mdist &dm) {
 
   setflist(flist);
   updateStep(dm);
@@ -198,7 +168,7 @@ void DistMeth::execute(const vector<string> &flist, Mdist &dm) {
   }
 }
 
-string DistMeth::infoStep(long ndx, float size) {
+string StepHandle::infoStep(long ndx, float size) {
   string str = "Start the calculate step " + to_string(ndx);
   str += "\n" + to_string(steplist.size()) + "/" +
          to_string(steplist.size() + restlist.size()) +
@@ -206,90 +176,3 @@ string DistMeth::infoStep(long ndx, float size) {
          to_string(size / 1073741824) + "G";
   return str;
 }
-
-///.........................
-/// Three method based on vector
-double Cosine::dist(const CVvec &cv1, const CVvec &cv2) {
-  CVblock block1(cv1.begin(), cv1.end());
-  CVblock block2(cv2.begin(), cv2.end());
-
-  // get the distance after reset bound with binary search
-  if (fitBegin(block1, block2)) {
-    return 0.5 * (1.0 - align(block1, block2));
-  } else {
-    return 1.0;
-  }
-
-  // for binary
-  // if(fitBoundary(block1,block2)){
-  //     return 0.5*(1.0 - binaryAlign(block1, block2));
-  //     //return 0.5*(1.0 - shrink(block1, block2));
-  // }else{
-  //     return 1.0;
-  // }
-};
-
-void Cosine::preprocess(CVvec &cv) { cv.normalize(); }
-
-double Euclidean::dist(const CVvec &cv1, const CVvec &cv2) {
-  CVblock block1(cv1.begin(), cv1.end());
-  CVblock block2(cv2.begin(), cv2.end());
-
-  double dd = cv1.norm * cv1.norm + cv2.norm * cv2.norm;
-  dd -= 2.0 * align(block1, block2);
-  return sqrt(dd);
-};
-
-void Euclidean::preprocess(CVvec &cv) { cv.normalize(); }
-
-double InterList::dist(const CVvec &cv1, const CVvec &cv2) {
-  CVblock block1(cv1.begin(), cv1.end());
-  CVblock block2(cv2.begin(), cv2.end());
-
-  return 1.0 - 2.0 * overlap(block1, block2) / (cv1.norm + cv2.norm);
-};
-
-void InterList::preprocess(CVvec &cv) { cv.setNormL1(); }
-
-double Min2Max::dist(const CVvec &cv1, const CVvec &cv2) {
-  CVblock block1(cv1.begin(), cv1.end());
-  CVblock block2(cv2.begin(), cv2.end());
-
-  double qOverlap = overlap(block1, block2);
-  double qTotal = cv1.norm + cv2.norm - qOverlap;
-  return 1.0 - qOverlap / qTotal;
-};
-
-void Min2Max::preprocess(CVvec &cv) { cv.setNormL1(); }
-
-///..............
-/// Three method for set of kmer
-double InterSet::dist(const CVvec &cv1, const CVvec &cv2) {
-  CVblock block1(cv1.begin(), cv1.end());
-  CVblock block2(cv2.begin(), cv2.end());
-
-  return 1.0 -
-         double(nInterSection(block1, block2)) / sqrt(cv1.norm * cv2.norm);
-}
-
-void InterSet::preprocess(CVvec &cv) { cv.setNormL0(); }
-
-double Dice::dist(const CVvec &cv1, const CVvec &cv2) {
-  CVblock block1(cv1.begin(), cv1.end());
-  CVblock block2(cv2.begin(), cv2.end());
-
-  return 1.0 -
-         2.0 * double(nInterSection(block1, block2)) / (cv1.norm + cv2.norm);
-}
-void Dice::preprocess(CVvec &cv) { cv.setNormL0(); }
-
-double ItoU::dist(const CVvec &cv1, const CVvec &cv2) {
-  CVblock block1(cv1.begin(), cv1.end());
-  CVblock block2(cv2.begin(), cv2.end());
-
-  size_t nI = nInterSection(block1, block2);
-  size_t nU = cv1.size() + cv2.size() - nI;
-  return 1.0 - double(nI) / double(nU);
-}
-
-void ItoU::preprocess(CVvec &cv) { cv.setNormL0(); }

@@ -7,7 +7,7 @@
  * @Author: Dr. Guanghong Zuo
  * @Date: 2022-03-16 12:10:27
  * @Last Modified By: Dr. Guanghong Zuo
- * @Last Modified Time: 2025-12-13 Saturday 21:53:13
+ * @Last Modified Time: 2026-06-03 Wednesday 15:24:58
  */
 
 #include "cv2dm.h"
@@ -36,7 +36,7 @@ int main(int argc, char *argv[]) {
     }
 
     // do the calculation of distance
-    myargs.meth->execute(cvfile, dm);
+    myargs.stephandle.execute(cvfile, dm);
 
     theInfo("End the distance calculate");
   }
@@ -64,28 +64,23 @@ Args::Args(int argc, char **argv) : outfile(""), suffix(".faa.cv6") {
   // Define the available options and parameters
   argparse::ArgumentParser parser("cv2dm", "1.0",
                                   argparse::default_arguments::help);
-
   parser.add_argument("-i", "--input")
       .help("Input list file")
       .default_value(listfile)
       .nargs(1)
       .store_into(listfile);
-
   parser.add_argument("-V", "--cv-dir")
       .help("CV directory")
       .nargs(1)
       .action([&](const auto &val) { cvdir = addsuffix(val, '/'); });
-
   parser.add_argument("-r", "--reference-dm")
       .help("Reference distance matrix")
       .nargs(1)
       .store_into(refdm);
-
   parser.add_argument("-M", "--max-memory")
       .help("Memory size in GB, default is 0.8 of total memory")
       .nargs(1)
       .action([&](const auto &val) { memorySize = 1073741824 * stod(val); });
-
   parser.add_argument("-m", "--method")
       .help("Distance calculation method")
       .choices("Cosine", "Euclidean", "InterList", "Min2Max", "InterSet",
@@ -93,7 +88,6 @@ Args::Args(int argc, char **argv) : outfile(""), suffix(".faa.cv6") {
       .default_value(methStr)
       .nargs(1)
       .store_into(methStr);
-
   parser.add_argument("-s", "--suffix")
       .help("File suffix")
       .default_value(suffix)
@@ -103,18 +97,15 @@ Args::Args(int argc, char **argv) : outfile(""), suffix(".faa.cv6") {
         if (*(suffix.begin()) != '.')
           suffix = '.' + suffix;
       });
-
   parser.add_argument("-o", "--output")
       .help("Output distance matrix file")
       .default_value(string("<Method>.<Suffix>") + dmftype)
       .nargs(1)
       .store_into(outfile);
-
   parser.add_argument("-q", "--quiet")
       .help("Run in quiet mode")
       .nargs(0)
       .action([](const auto &) { theInfo.quiet = true; });
-
   parser.add_description("Convert CV to distance matrix");
 
   try {
@@ -134,11 +125,9 @@ Args::Args(int argc, char **argv) : outfile(""), suffix(".faa.cv6") {
   string suffstr = suffix.substr(1);
   for (auto &fname : flist) {
     auto iter = nameMap.find(fname);
-
     // delete the suffix of file
     if (getsuffix(fname) == suffstr)
       fname = delsuffix(fname);
-
     // set the genome name
     if (iter != nameMap.end()) {
       glist.emplace_back(iter->second);
@@ -154,12 +143,10 @@ Args::Args(int argc, char **argv) : outfile(""), suffix(".faa.cv6") {
   }
 
   // set the method
-  meth = DistMeth::create(methStr);
-
+  cvopt.init(RealType::DOUBLE);
   // set the outfile name
   if (outfile.empty()) 
     outfile = methStr + suffix + dmftype;
-
   //... Get The limit of memory size for cv
-  meth->setMaxMem(memorySize, flist.size(), 1);
+  stephandle.setMaxMem(memorySize, flist.size(), 1);
 }

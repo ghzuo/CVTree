@@ -7,7 +7,7 @@
  * @Author: Dr. Guanghong Zuo
  * @Date: 2025-12-06 Saturday 16:24:17
  * @Last Modified By: Dr. Guanghong Zuo
- * @Last Modified Time: 2025-12-10 Wednesday 14:01:19
+ * @Last Modified Time: 2026-05-31 Sunday 12:23:53
  */
 
 #ifndef CVBUNDLE_H
@@ -18,7 +18,6 @@
 #include "cv.h"
 
 typedef vector<CVvec> CVBundle;
-
 string readCVBundle(const string&, CVBundle&);
 void writeCVBundle(const string&, const CVBundle&);
 

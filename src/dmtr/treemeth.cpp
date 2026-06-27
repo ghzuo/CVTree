@@ -7,7 +7,7 @@
  * @Author: Dr. Guanghong Zuo
  * @Date: 2022-03-16 12:10:27
  * @Last Modified By: Dr. Guanghong Zuo
- * @Last Modified Time: 2025-12-14 Sunday 10:47:36
+ * @Last Modified Time: 2026-06-16 Tuesday 09:01:12
  */
 
 #include "treemeth.h"
@@ -127,7 +127,7 @@ void NeighborJoint::njnearest(const Mdist &dm, StarTree &nodes, Neighbor &nb) {
   // get the nearest neighbor
   size_t nNode(nodes.size());
   double m2star(nNode - 2);
-  auto half = nNode / 2;
+  // auto half = nNode / 2;
   nb.dd = numeric_limits<double>::max();
   vector<double> length(nNode);
 

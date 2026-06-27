@@ -7,7 +7,7 @@
  * @Author: Dr. Guanghong Zuo
  * @Date: 2022-03-16 12:10:27
  * @Last Modified By: Dr. Guanghong Zuo
- * @Last Modified Time: 2025-12-10 Wednesday 14:36:57
+ * @Last Modified Time: 2026-05-31 Sunday 21:48:08
  */
 
 #include "stringOpt.h"
@@ -91,6 +91,14 @@ string getsuffix(const string &nm) {
 
 string delsuffix(const string &nm) {
   return nm.substr(0, nm.find_last_of('.'));
+}
+
+string delsuffix(const string &nm, const string &suf) {
+  if (nm.size() >= suf.size() && 
+      nm.compare(nm.size() - suf.size(), suf.size(), suf) == 0) {
+    return nm.substr(0, nm.size() - suf.size());
+  }
+  return nm;
 }
 
 void addsuffix(string &str, char c) {

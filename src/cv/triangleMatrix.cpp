@@ -8,7 +8,7 @@
  * @Author: Dr. Guanghong Zuo
  * @Date: 2026-05-15 22:54:57
  * @Last Modified By: Dr. Guanghong Zuo
- * @Last Modified Time: 2026-05-16 13:26:19
+ * @Last Modified Time: 2026-05-30 Saturday 17:49:06
  */
 
 
@@ -25,23 +25,27 @@ TriangleHeader::TriangleHeader(const string &fname) {
 };
 
 void TriangleHeader::read(gzFile &fp) {
+  // get the genome name
   gzline(fp, name);
+  // get the matrix size
+  gzread(fp, (char *)&(ngene), sizeof(ngene));
   gzread(fp, (char *)&(nsize), sizeof(nsize));
 };
 
 void TriangleHeader::write(gzFile &fp) const {
   string str = name + "\n";
   gzputs(fp, str.c_str());
+  gzwrite(fp, &(ngene), sizeof(ngene));
   gzwrite(fp, &(nsize), sizeof(nsize));
 };
 
 ostream &operator<<(ostream &os, const TriangleHeader &hd) {
-  os << hd.name << ": " << hd.nsize;
+  os << hd.name << ": " << hd.ngene;
   return os;
 };
 
 void Mtriangle::reset(long n, float d0) {
-  header.nsize = n;
+  header.ngene = n;
   vector<float> tmp(n * (n + 1) / 2, d0);
   data.swap(tmp);
 }
@@ -147,11 +151,17 @@ void Mtriangle::read(const string &fname) {
       throw runtime_error("Cannot open file for reading: " + gzfile);
 
     header.read(fp);
-
-    size_t dsize = header.nsize * (header.nsize + 1) / 2;
+    size_t dsize = header.ngene * (header.ngene + 1) / 2;
     data.resize(dsize);
-    gzread(fp, (char *)data.data(), dsize * sizeof(data[0]));
 
+    if (header.nsize < 0) {
+      gzread(fp, (char *)data.data(), dsize * sizeof(data[0]));
+    } else {
+      vector<pair<size_t, float>> vec(header.nsize);
+      gzread(fp, (char *)vec.data(), header.nsize * sizeof(vec[0]));
+      for (auto &v : vec)
+        data[v.first] = v.second;
+    } 
     gzclose(fp);
   } catch (std::exception &e) {
     cerr << "Error reading file: " << fname << "\n" << e.what() << endl;

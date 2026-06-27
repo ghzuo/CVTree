@@ -7,7 +7,7 @@
  * @Author: Dr. Guanghong Zuo
  * @Date: 2025-12-14 Sunday 13:59:59
  * @Last Modified By: Dr. Guanghong Zuo
- * @Last Modified Time: 2025-12-14 Sunday 22:58:35
+ * @Last Modified Time: 2026-05-28 Thursday 22:08:43
  */
 
 #ifndef ALIGN_H
@@ -106,5 +106,18 @@ void binaryAlign(const vector<T> &seq1, const vector<T> &seq2, R &res,
     }
   }
 };
+
+template <typename T>
+void alignSortVector(const vector<T> &va, const vector<T> &vb,
+                     vector<pair<size_t, size_t>> &aln) {
+  auto itb = vb.begin();
+  for (auto ita = va.begin(); ita != va.end(); ++ita) {
+    itb = lower_bound(itb, vb.end(), *ita);
+    if (*ita == *itb) {
+      aln.emplace_back(ita - va.begin(), itb - vb.begin());
+      ++itb;
+    }
+  }
+}
 
 #endif

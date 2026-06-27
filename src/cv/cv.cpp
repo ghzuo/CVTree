@@ -7,21 +7,20 @@
  * @Author: Dr. Guanghong Zuo
  * @Date: 2022-03-16 12:10:27
  * @Last Modified By: Dr. Guanghong Zuo
- * @Last Modified Time: 2026-05-05 Tuesday 15:11:38
+ * @Last Modified Time: 2026-06-03 Wednesday 14:10:17
  */
 
 #include "cv.h"
 
-LPnorm CVvec::lp = L2;
-
-CVvec::CVvec(CVmap &cm) {
+Similarity<double> *CVvec::dsm = nullptr;
+void CVvec::init(CVmap &cm) {
   // set vec
   vec = extractAndSort(cm);
   // set norm
-  setNormL2();
+  setNorm();
 };
 
-CVvec::CVvec(const vector<Kstr> &vk, double val) {
+void CVvec::init(const vector<Kstr> &vk, double val) {
   vec.reserve(vk.size());
   for (const Kstr &k : vk)
     vec.push_back(CVdim(k, val));
@@ -45,22 +44,37 @@ void CVvec::normalize() {
     cd.second /= norm;
 }
 
-void CVvec::setNormL0() { norm = double(vec.size()); }
-
-void CVvec::setNormL1() {
-  norm = 0.0;
-  for (auto &item : vec)
-    norm += abs(item.second);
+void CVvec::setNorm(enum LPnorm lp) {
+  switch (lp) {
+  case L0:
+    norm = double(vec.size());
+    break;
+  case L1:
+    norm = 0.0;
+    for (auto &item : vec)
+      norm += abs(item.second);
+    break;
+  case L2:
+    norm = 0.0;
+    for (auto &item : vec)
+      norm += item.second * item.second;
+    norm = sqrt(norm);
+    break;
+  }
 }
 
-void CVvec::setNormL2() {
-  norm = 0.0;
-  for (auto &item : vec)
-    norm += item.second * item.second;
-  norm = sqrt(norm);
-};
+void CVvec::calc(const string &fname, int k) {
+  // read genomes
+  Genome genome;
+  readFasta(fname, genome);
+  // get the cv in map format
+  vector<pair<int, CVmap>> mcv{make_pair(k, CVmap())};
+  CVModel::ptr->cv(genome, mcv);
+  // convert CV map into CV vector
+  init(mcv.front().second);
+}
 
-// output cv vector file and gzip it
+// write CV to binary gz file
 void CVvec::write(const string &file) {
   unsigned long size = vec.size();
 
@@ -111,6 +125,16 @@ string CVvec::read(const string &file) {
   gzclose(fp);
 
   return charSet;
+}
+
+float CVvec::calcDist(const CVvec &vb) const {
+  vector<pair<size_t, size_t>> aln;
+  alignSortVector(vec, vb.vec, aln);
+  float sum = 0.0;
+  for (auto &it : aln) {
+    sum += dsm->calcDim(vec[it.first].second, vb.vec[it.second].second);
+  }
+  return dsm->dist(sum, norm, vb.norm);
 }
 
 ostream &operator<<(ostream &os, const CVvec &cv) {
