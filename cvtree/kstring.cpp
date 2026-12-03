@@ -385,7 +385,7 @@ double overlap(CVblock &block1, CVblock &block2) {
   if (fitBegin(block1, block2)) {
     for (;;) {
       if (block1.begin->first == block2.begin->first) {
-        sumMin += min(block1.begin->second, block1.begin->second);
+        sumMin += min(block1.begin->second, block2.begin->second);
         if (block1.pop())
           break;
         else if (block2.pop())
